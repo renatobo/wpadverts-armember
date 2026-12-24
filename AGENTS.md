@@ -2,8 +2,8 @@
 
 ## Scope
 
-- This repository contains the `WPAdverts_ARMember` WordPress plugin.
-- Keep runtime code compatible with PHP 8.0+ and WordPress 7.0+.
+- This repository contains the WP Adverts <> ARMember WordPress plugin. Its admin entry points are Settings → WP Adverts <> ARMember and the Plugins-row Settings link.
+- Keep runtime code compatible with PHP 8.4+ and WordPress 7.2+.
 - Treat WPAdverts and ARMember as optional runtime dependencies: the plugin must fail closed for ordinary users and preserve administrator access when ARMember is unavailable.
 
 ## Access-Control Rules
@@ -11,6 +11,7 @@
 - Protect WPAdverts frontend pages and advert REST routes consistently.
 - The default mode accepts a logged-in WordPress user whose ARMember account is active. ARMember registers every WordPress user as active, so presence in its member table is not a membership signal.
 - The strict mode requires an active ARMember account and an effective, non-suspended plan.
+- Reject malformed plan and suspension lists in strict mode and send no-cache headers for protected frontend requests.
 - Preserve the `wpaag_user_can_access` and `wpaag_is_protected_page` filters.
 - Unauthorized frontend visitors must be redirected to the configured WordPress page with the original URL in `redirect_to`. Logged-in visitors use the logged-in destination when one is set.
 - Unauthorized REST requests must return a structured `WP_Error` with HTTP 401.

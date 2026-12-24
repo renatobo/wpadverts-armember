@@ -89,6 +89,12 @@ final class WPAAG_Plugin {
     public function register() {
         add_action('template_redirect', array($this, 'protect_frontend'), 1);
         add_action('pre_get_posts', array($this, 'exclude_adverts_from_search'), 20);
+        // WPAdverts saves and deletes adverts inside its shortcode and block
+        // callbacks, so they must not run at all for an unauthorized visitor.
+        // The pre_ filters stop the callback; the render filters stay as a
+        // second layer for output another plugin short-circuited first.
+        add_filter('pre_render_block', array($this, 'protect_rendered_blocks'), PHP_INT_MAX, 2);
+        add_filter('pre_do_shortcode_tag', array($this, 'protect_rendered_shortcodes'), PHP_INT_MAX, 2);
         add_filter('render_block', array($this, 'protect_rendered_blocks'), 10, 2);
         add_filter('do_shortcode_tag', array($this, 'protect_rendered_shortcodes'), 10, 2);
         add_filter('rest_pre_dispatch', array($this, 'protect_rest_requests'), 10, 3);
@@ -125,7 +131,13 @@ final class WPAAG_Plugin {
      * @return void
      */
     public function protect_frontend() {
-        if (!$this->is_protected_frontend_request() || $this->current_user_can_access()) {
+        if (!$this->is_protected_frontend_request()) {
+            return;
+        }
+
+        // Both the content and the redirect depend on the visitor.
+        nocache_headers();
+        if ($this->current_user_can_access()) {
             return;
         }
 
@@ -207,9 +219,12 @@ final class WPAAG_Plugin {
      * synced patterns, and widget areas, none of which appear in post_content
      * and therefore none of which the template_redirect check can detect.
      *
-     * @param string $content    Rendered block markup.
-     * @param array  $parsed_block Parsed block data.
-     * @return string
+     * Hooked on pre_render_block, where the incoming value is null and returning
+     * it unchanged lets the block render, and on render_block.
+     *
+     * @param string|null $content      Rendered block markup, or the pre-render value.
+     * @param array       $parsed_block Parsed block data.
+     * @return string|null
      */
     public function protect_rendered_blocks($content, $parsed_block) {
         if ($this->is_wp_admin_request() || !is_array($parsed_block) || empty($parsed_block['blockName'])) {
@@ -233,9 +248,12 @@ final class WPAAG_Plugin {
      * Template parts, synced patterns, widgets, and other plugins can render
      * WPAdverts shortcodes without them appearing in post_content.
      *
-     * @param string $output Rendered shortcode markup.
-     * @param string $tag    Shortcode name.
-     * @return string
+     * Hooked on pre_do_shortcode_tag, where the incoming value is false and
+     * returning it unchanged lets the callback run, and on do_shortcode_tag.
+     *
+     * @param string|false $output Rendered shortcode markup, or the pre-run value.
+     * @param string       $tag    Shortcode name.
+     * @return string|false
      */
     public function protect_rendered_shortcodes($output, $tag) {
         if ($this->is_wp_admin_request() || !in_array($tag, self::PROTECTED_SHORTCODES, true)) {
@@ -574,18 +592,57 @@ final class WPAAG_Plugin {
             return false;
         }
 
-        $plans = get_user_meta($user_id, 'arm_user_plan_ids', true);
-        $plans = is_array($plans) ? $plans : array();
-        $plans = apply_filters('arm_allow_specific_user_restricted_access', $plans, $user_id);
-        $plans = is_array($plans) ? $plans : array();
-
-        $suspended = get_user_meta($user_id, 'arm_user_suspended_plan_ids', true);
-        $suspended = apply_filters('arm_assign_suspended_plan_data', $suspended, $user_id);
-        if (is_array($suspended) && !empty($suspended)) {
-            $plans = array_values(array_diff($plans, $suspended));
+        $plans = $this->get_member_meta($user_id, 'arm_user_plan_ids');
+        $plans = apply_filters('arm_allow_specific_user_restricted_access', is_array($plans) ? $plans : array(), $user_id);
+        $plans = $this->normalize_plan_ids($plans);
+        if (!$plans) {
+            return false;
         }
 
-        return !empty($plans);
+        $suspended = $this->get_member_meta($user_id, 'arm_user_suspended_plan_ids');
+        // WordPress returns an empty string when the single meta value is absent.
+        $suspended = apply_filters('arm_assign_suspended_plan_data', '' === $suspended ? array() : $suspended, $user_id);
+        $suspended = $this->normalize_plan_ids($suspended);
+
+        return null !== $suspended && !empty(array_diff($plans, $suspended));
+    }
+
+    /**
+     * Read ARMember member data the way ARMember does.
+     *
+     * ARMember premium reads plan keys through arm_get_user_meta(), which is
+     * where a move of that data out of user meta would land. Lite has no such
+     * wrapper and stores the same keys as plain user meta.
+     *
+     * @param int    $user_id WordPress user ID.
+     * @param string $key     Meta key.
+     * @return mixed
+     */
+    private function get_member_meta($user_id, $key) {
+        return function_exists('arm_get_user_meta')
+            ? arm_get_user_meta($user_id, $key, true)
+            : get_user_meta($user_id, $key, true);
+    }
+
+    /** Return null for malformed lists so bad suspension data cannot grant access. */
+    private function normalize_plan_ids($values): ?array {
+        if (!is_array($values)) {
+            return null;
+        }
+
+        $ids = array();
+        foreach ($values as $value) {
+            if (!is_int($value) && !is_string($value)) {
+                return null;
+            }
+            $id = (int) $value;
+            if ($id < 1 || (string) $id !== (string) $value) {
+                return null;
+            }
+            $ids[] = $id;
+        }
+
+        return $ids;
     }
 
     /**
@@ -617,7 +674,8 @@ final class WPAAG_Plugin {
                 && 'advert' === get_post_type($attachment->post_parent);
         }
 
-        if (!is_singular('page')) {
+        // Classifieds can be embedded in any singular content, not only pages.
+        if (!is_singular()) {
             return false;
         }
 
@@ -642,7 +700,7 @@ final class WPAAG_Plugin {
          * Filter whether a frontend request is a protected WPAdverts surface.
          *
          * @param bool    $protected Default decision.
-         * @param WP_Post $post      Current page.
+         * @param WP_Post $post      Current page or other singular post.
          */
         return (bool) apply_filters('wpaag_is_protected_page', false, $post);
     }
@@ -675,14 +733,19 @@ final class WPAAG_Plugin {
             }
         }
 
-        if (preg_match('#^/wp/v2/media/(\d+)#', $route, $matches)) {
-            return 'advert' === get_post_type(wp_get_post_parent_id((int) $matches[1]));
+        // An item that is not on an advert yet falls through to the parent
+        // check below, which catches an update that would move it onto one.
+        if (preg_match('#^/wp/v2/media/(\d+)#', $route, $matches)
+            && 'advert' === get_post_type(wp_get_post_parent_id((int) $matches[1]))) {
+            return true;
         }
 
         if (preg_match('#^/wp/v2/comments/(\d+)#', $route, $matches)) {
             $comment = get_comment((int) $matches[1]);
 
-            return $comment && 'advert' === get_post_type((int) $comment->comment_post_ID);
+            if ($comment && 'advert' === get_post_type((int) $comment->comment_post_ID)) {
+                return true;
+            }
         }
 
         if (str_starts_with($route, '/oembed/')) {

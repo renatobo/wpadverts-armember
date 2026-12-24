@@ -1,11 +1,11 @@
 === WP Adverts <> ARMember ===
 Contributors: droc
 Tags: wpadverts, armember, membership, access-control
-Requires at least: 7.0
-Tested up to: 7.0.2
-Requires PHP: 8.0
+Requires at least: 7.2
+Tested up to: 7.2
+Requires PHP: 8.4
 Requires Plugins: wpadverts, armember-membership
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 
 Restricts WPAdverts pages, listings, category archives, and REST routes to ARMember users.
@@ -39,12 +39,21 @@ protects pages and REST data, not attachment-file URLs.
 WP Adverts (`wpadverts`) and ARMember Lite (`armember-membership`) are declared
 as required plugins, so WordPress blocks activation until both are active.
 
-Sites running ARMember premium (the `armember` plugin folder) do not satisfy the
-`armember-membership` dependency, because plugin dependencies are matched by
-folder slug. Remove `armember-membership` from the `Requires Plugins` header on
-those installations.
+ARMember premium (the `armember` plugin folder) requires ARMember Lite and
+installs it, so a premium site already satisfies the `armember-membership`
+dependency. Do not edit the `Requires Plugins` header.
 
 == Changelog ==
+
+= 0.6.0 =
+* Requires WordPress 7.2 and PHP 8.4. Sites on older versions keep the previous release.
+* Stop WPAdverts shortcodes and blocks before their callbacks run for unauthorized visitors. Earlier versions only blanked the output, so a publish or manage form placed outside a protected page, or on the destination page, could still process a submission.
+* Protect classifieds embedded in any singular content, not only pages.
+* Block a media or comment update that attaches an unattached item to an advert.
+* Read plan and suspension lists through `arm_get_user_meta()` when ARMember provides it.
+* Reject malformed plan and suspension lists in strict mode and send no-cache headers for protected frontend requests.
+* Declare WordPress 7.2 compatibility.
+* Update the PHPUnit minimum and align the documentation with the Settings menu label.
 
 = 0.5.0 =
 * Closed bypasses through `?post_type[]=advert` archives and feeds and through mixed-case REST routes.

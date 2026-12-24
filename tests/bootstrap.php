@@ -14,9 +14,11 @@ define('WPAAG_VERSION', 'test');
 
 final class WPAAG_Test_State {
     public static int $user_id = 0;
+    public static int $nocache_calls = 0;
     public static array $admins = array();
     public static array $arm_status = array();
     public static array $user_meta = array();
+    public static array $arm_user_meta = array();
     public static array $options = array();
     public static array $posts = array();
     public static array $comments = array();
@@ -24,13 +26,16 @@ final class WPAAG_Test_State {
     public static array $conditionals = array();
     public static array $filters = array();
     public static array $edit_caps = array();
+    public static array $hooks = array();
     public static string $home_url = 'https://example.test';
 
     public static function reset(): void {
         self::$user_id      = 0;
+        self::$nocache_calls = 0;
         self::$admins       = array();
         self::$arm_status   = array();
         self::$user_meta    = array();
+        self::$arm_user_meta = array();
         self::$options      = array();
         self::$posts        = array();
         self::$comments     = array();
@@ -38,6 +43,7 @@ final class WPAAG_Test_State {
         self::$conditionals = array();
         self::$filters      = array();
         self::$edit_caps    = array();
+        self::$hooks        = array();
         self::$home_url     = 'https://example.test';
         unset($_SERVER['REQUEST_URI']);
     }
@@ -113,6 +119,19 @@ function wp_parse_url($url, $component = -1) {
 
 function home_url($path = '') {
     return WPAAG_Test_State::$home_url . '/' . ltrim($path, '/');
+}
+
+function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {
+    WPAAG_Test_State::$hooks[$hook][] = array(
+        'method'   => is_array($callback) ? $callback[1] : $callback,
+        'priority' => $priority,
+        'args'     => $accepted_args,
+    );
+    return true;
+}
+
+function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {
+    return add_filter($hook, $callback, $priority, $accepted_args);
 }
 
 function apply_filters($hook, $value, ...$args) {
@@ -194,7 +213,25 @@ function wp_doing_ajax() {
 }
 
 function is_singular($post_types = '') {
+    if ('' === $post_types) {
+        foreach (WPAAG_Test_State::$conditionals as $conditional) {
+            if (str_starts_with($conditional, 'singular:')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     return in_array('singular:' . $post_types, WPAAG_Test_State::$conditionals, true);
+}
+
+function has_block($block_name, $post = null) {
+    return $post instanceof WP_Post && str_contains((string) $post->post_content, '<!-- wp:' . $block_name . ' ');
+}
+
+function has_shortcode($content, $tag) {
+    return str_contains((string) $content, '[' . $tag);
 }
 
 function is_post_type_archive($post_types = '') {
@@ -210,8 +247,17 @@ function is_attachment() {
 }
 
 // ARMember Lite: primary status 1 means active.
+// ARMember premium reads plan data through this wrapper.
+function arm_get_user_meta($user_id, $key = '', $single = true) {
+    return WPAAG_Test_State::$arm_user_meta[$user_id][$key] ?? get_user_meta($user_id, $key, $single);
+}
+
 function arm_is_member_active($user_id) {
     return '1' === (string) (WPAAG_Test_State::$arm_status[$user_id] ?? '');
 }
 
 require dirname(__DIR__) . '/includes/class-wpaag-plugin.php';
+
+function nocache_headers() {
+    WPAAG_Test_State::$nocache_calls++;
+}
