@@ -1,10 +1,10 @@
-# WPAdverts_ARMember
+# WP Adverts <> ARMember
 
-![WPAdverts_ARMember](assets/wpadverts-armember-settings-banner.svg)
+![WP Adverts <> ARMember](assets/wpadverts-armember-settings-banner.svg)
 
-[![WordPress](https://img.shields.io/badge/WordPress-7.0%2B-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/)
-[![PHP](https://img.shields.io/badge/PHP-8.0%2B-777bb4?logo=php&logoColor=white)](https://www.php.net/)
-[![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.0.2-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/)
+[![WordPress](https://img.shields.io/badge/WordPress-7.2%2B-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/)
+[![PHP](https://img.shields.io/badge/PHP-8.4%2B-777bb4?logo=php&logoColor=white)](https://www.php.net/)
+[![Tested up to](https://img.shields.io/badge/Tested%20up%20to-7.2-21759B?logo=wordpress&logoColor=white)](https://wordpress.org/)
 [![Release](https://img.shields.io/github/v/release/renatobo/wpadverts-armember?label=release)](https://github.com/renatobo/wpadverts-armember/releases)
 [![License: GPL v2 or later](https://img.shields.io/badge/License-GPL%20v2%20or%20later-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 
@@ -13,6 +13,7 @@ WordPress plugin that protects WPAdverts classifieds with ARMember-aware access 
 ## Features
 
 - Protects individual adverts, archives, categories, publishing pages, management pages, blocks, shortcodes, and advert REST routes.
+- Stops WPAdverts shortcodes and blocks before they run for an unauthorized visitor, wherever they are placed, so a form embedded in a post, widget, or the login destination page cannot save or delete an advert.
 - Default mode permits logged-in users with an active ARMember account.
 - Optional strict mode requires an active ARMember account with an effective, non-suspended plan.
 - Configurable destination pages for logged-out and logged-in unauthorized visitors.
@@ -23,25 +24,22 @@ WordPress plugin that protects WPAdverts classifieds with ARMember-aware access 
 
 ## Requirements
 
-- WordPress 7.0+
-- PHP 8.0+
+- WordPress 7.2+
+- PHP 8.4+
 - WP Adverts (`wpadverts`)
 - ARMember Lite (`armember-membership`)
 
 Both are declared in the `Requires Plugins` header, so WordPress blocks
 activation until they are installed and active.
 
-Plugin dependencies are matched by folder slug, and ARMember premium installs as
-`armember`, not `armember-membership`. On a premium site, drop
-`armember-membership` from the `Requires Plugins` header in
-`wpadverts-armember.php` and `readme.txt`; the runtime admin notice still
-reports when ARMember is unavailable.
+ARMember premium requires ARMember Lite and installs it, so a premium site
+already has `armember-membership` active and needs no header change.
 
 ## Installation
 
 1. Install the packaged zip from [GitHub Releases](https://github.com/renatobo/wpadverts-armember/releases).
-2. Activate **WPAdverts_ARMember**.
-3. Open **Settings → WPAdverts_ARMember**.
+2. Activate **WP Adverts <> ARMember**.
+3. Open **Settings → WP Adverts <> ARMember**.
 4. Choose the access requirement and unauthorized-visitor destination.
 
 WPAdverts and ARMember must be installed and configured on the same WordPress site.
@@ -55,6 +53,10 @@ Allows administrators and logged-in users whose ARMember primary status is activ
 ### Active account with a valid plan
 
 Allows administrators and ARMember users whose account is active and who have at least one effective, non-suspended plan.
+
+Strict mode accepts positive integers and their decimal strings without leading zeros. Missing suspension metadata means no suspensions. Malformed plan or suspension lists deny ordinary users access. Administrators retain access.
+
+Protected frontend responses request private, no-store caching. Exclude these URLs from any CDN or page cache that serves requests before WordPress runs, and purge previously cached copies.
 
 ## Advert contact information
 
@@ -75,7 +77,7 @@ The plugin protects WordPress routes and REST data. Standard attachment URLs und
 
 Requirements:
 
-- PHP 8.0 or newer
+- PHP 8.4 or newer
 - Composer 2 for metadata validation, linting, and tests
 - `zip`, `unzip`, and `rsync` for packaging
 
@@ -95,7 +97,7 @@ See [AGENTS.md](AGENTS.md) for repository-specific engineering and release rules
 
 Release notes live in [`release-notes/`](release-notes/). Packaged releases should use matching plugin-header and `readme.txt` versions.
 
-GitHub Releases is the primary distribution channel. Pushing a semantic version tag such as `v0.3.0` runs the packaging workflow and attaches the installable ZIP to the release.
+GitHub Releases is the primary distribution channel. Merging a pull request labelled `release` into `main` runs the release workflow, which tags the version and attaches the installable ZIP. Pushing a tag alone does not publish.
 
 ## Project files
 
@@ -110,3 +112,7 @@ GitHub Releases is the primary distribution channel. Pushing a semantic version 
 ## License
 
 GPL v2 or later.
+
+## WordPress 7.2 compatibility
+
+Admin entry and protected-page cache directives were checked on WordPress 7.2. See [compatibility details](COMPATIBILITY.md) for ARMember edition limitations.

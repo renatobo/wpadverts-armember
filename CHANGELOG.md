@@ -4,6 +4,22 @@ All notable changes to WPAdverts_ARMember are documented here.
 
 The project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-25
+
+### Fixed
+
+- Stop WPAdverts shortcodes and blocks before their callbacks run for unauthorized visitors. Earlier versions only blanked the output, so a publish or manage form placed outside a protected page, or on the destination page, could still process a submission.
+- Protect classifieds embedded in any singular content, not only pages.
+- Block a media or comment update that attaches an unattached item to an advert.
+- Reject malformed plan and suspension lists in strict mode and send no-cache headers for protected frontend requests.
+
+### Changed
+
+- Requires WordPress 7.2 and PHP 8.4. Sites on older versions keep the previous release.
+- Declare WordPress 7.2 compatibility.
+- Update the PHPUnit minimum and align the documentation with the Settings menu label.
+- Read plan and suspension lists through `arm_get_user_meta()` when ARMember provides it.
+
 ## [0.5.0] - 2026-09-26
 
 ### Security
@@ -77,6 +93,7 @@ The project uses [Semantic Versioning](https://semver.org/).
 - Branded administrator interface and Git Updater metadata.
 - Project artwork, release documentation, security policy, and packaging workflow.
 
+[0.6.0]: https://github.com/renatobo/wpadverts-armember/releases/tag/v0.6.0
 [0.5.0]: https://github.com/renatobo/wpadverts-armember/releases/tag/v0.5.0
 [0.4.1]: https://github.com/renatobo/wpadverts-armember/releases/tag/v0.4.1
 [0.4.0]: https://github.com/renatobo/wpadverts-armember/releases/tag/v0.4.0
